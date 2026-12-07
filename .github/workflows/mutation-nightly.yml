@@ -1,0 +1,21 @@
+name: Mutation Nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  mutation-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python & dependencies
+        run: uv sync --frozen
+
+      - name: Run gremlins mutation gate on core
+        run: uv run gateflow metrics --zone core --mutate --targets src/app/core

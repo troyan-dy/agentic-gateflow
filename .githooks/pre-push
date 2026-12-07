@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+echo "[gateflow pre-push] Running full test suite..."
+uv run pytest tests
+
+echo "[gateflow pre-push] Running deterministic code & artifact gates..."
+uv run gateflow metrics
+if [ -d "docs/work/example-refund-policy" ]; then
+    uv run gateflow gate all --slug example-refund-policy
+fi

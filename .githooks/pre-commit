@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+echo "[gateflow pre-commit] Running ruff check..."
+uv run ruff check src tests scripts
+
+echo "[gateflow pre-commit] Running mypy..."
+uv run mypy src tests scripts
+
+echo "[gateflow pre-commit] Checking core architecture imports..."
+uv run gateflow gate code --no-lint

@@ -1,0 +1,45 @@
+[project]
+name = "agentic-gateflow"
+default_branch = "main"
+work_dir = "docs/work"
+state_dir = ".gateflow/runs"
+worktree_dir = ".gateflow/worktrees"
+
+[orchestrator]
+default_author = "claude"
+default_judge = "codex"
+require_cross_vendor = true
+max_gate_retries = 3
+max_review_rounds = 2
+human_in_the_loop_phases = ["enrich", "design"]
+judge_phases = ["design", "qa_plan", "code", "qa_check"]
+
+[architecture]
+core_paths = ["src/app/core"]
+forbidden_core_imports = ["fastapi", "starlette", "pydantic", "uvicorn", "httpx", "app.supporting"]
+
+[zones]
+core = ["src/app/core/**", "docs/adr/**"]
+supporting = ["src/app/supporting/**", "src/gateflow/**"]
+generic = ["src/app/generic/**", "docs/guide/**", "docs/work/**", "prompts/**", "scripts/**", "README.md"]
+
+[thresholds.core]
+min_coverage = 95.0
+max_crap = 15.0
+max_cognitive_complexity = 12
+min_mutation_score = 85.0
+require_human_pr_review = true
+
+[thresholds.supporting]
+min_coverage = 85.0
+max_crap = 25.0
+max_cognitive_complexity = 18
+min_mutation_score = 70.0
+require_human_pr_review = false
+
+[thresholds.generic]
+min_coverage = 70.0
+max_crap = 35.0
+max_cognitive_complexity = 25
+min_mutation_score = 0.0
+require_human_pr_review = false

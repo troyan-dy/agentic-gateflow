@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python & dependencies
+        run: uv sync --frozen
+
+      - name: Ruff lint
+        run: uv run ruff check src tests scripts
+
+      - name: Mypy strict typecheck
+        run: uv run mypy src tests scripts
+
+      - name: Run tests with coverage and JUnit XML
+        run: uv run pytest tests --cov=src/app --cov=src/gateflow --cov-report=json:coverage.json --cov-report=term-missing --junitxml=.gateflow/junit.xml
+
+      - name: Verify example work artifacts
+        run: uv run gateflow gate all --slug example-refund-policy --junit .gateflow/junit.xml
+
+      - name: Verify core architecture & metrics gate
+        run: uv run gateflow metrics --zone core --coverage-json coverage.json

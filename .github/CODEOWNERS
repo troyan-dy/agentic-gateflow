@@ -1,0 +1,5 @@
+# Core domain & architecture rules require human review
+/src/app/core/ @troyan-dy
+/docs/adr/ @troyan-dy
+/gateflow.toml @troyan-dy
+/.github/ @troyan-dy
