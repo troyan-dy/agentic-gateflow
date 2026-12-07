@@ -1,4 +1,4 @@
-"""Agent runner abstractions, CLI adapters (Claude/Codex), mock runner, and verdict parser."""
+"""Agent runner abstractions, CLI adapters (Antigravity/Codex), mock runner, and verdict parser."""
 
 from __future__ import annotations
 
@@ -100,44 +100,66 @@ def _run_subprocess(
     )
 
 
-class ClaudeCliRunner:
-    """Runs Claude Code CLI in non-interactive ``-p`` mode."""
+class AntigravityCliRunner:
+    """Runs Google Antigravity CLI (``agy``) in non-interactive ``-p`` mode."""
 
     def __init__(
         self,
-        executable: str = "claude",
+        executable: str = "agy",
+        model: str | None = None,
+        effort: str | None = None,
+        mode: str = "auto",
+        sandbox: bool = True,
         timeout_seconds: float = 300.0,
     ) -> None:
         self._executable = executable
+        self._model = model
+        self._effort = effort
+        self._mode = mode
+        self._sandbox = sandbox
         self._timeout_seconds = timeout_seconds
 
     @property
     def vendor(self) -> str:
-        """Return the vendor identifier ``"claude"``."""
-        return "claude"
+        """Return the vendor identifier ``"antigravity"``."""
+        return "antigravity"
 
     def build_command(self, request: RunnerRequest) -> list[str]:
-        """Construct the ``claude`` CLI command, restricting tools when read-only."""
+        """Construct the ``agy`` CLI command with ``plan`` mode when read-only."""
         cmd = [self._executable, "-p", request.prompt, "--output-format", "text"]
+        if self._model:
+            cmd.extend(["--model", self._model])
+        if self._effort:
+            cmd.extend(["--effort", self._effort])
         if request.read_only:
-            cmd.extend(["--allowedTools", "Read,Glob,Grep"])
+            cmd.extend(["--mode", "plan"])
+        else:
+            cmd.extend(["--mode", self._mode])
+            if self._sandbox:
+                cmd.append("--sandbox")
         return cmd
 
     def run(self, request: RunnerRequest) -> RunnerResult:
-        """Invoke the Claude CLI with a fresh prompt in ``request.repo_root``."""
+        """Invoke the Antigravity CLI with a fresh prompt in ``request.repo_root``."""
         cmd = self.build_command(request)
         return _run_subprocess(cmd, request.repo_root, self.vendor, self._timeout_seconds)
 
 
 class CodexCliRunner:
-    """Runs OpenAI Codex CLI in ``exec`` mode with explicit sandbox policy."""
+    """Runs OpenAI Codex CLI in ``exec`` mode with explicit sandbox and model policy."""
 
     def __init__(
         self,
         executable: str = "codex",
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+        ephemeral: bool = True,
         timeout_seconds: float = 300.0,
     ) -> None:
         self._executable = executable
+        self._model = model
+        self._reasoning_effort = reasoning_effort
+        self._ephemeral = ephemeral
         self._timeout_seconds = timeout_seconds
 
     @property
@@ -147,8 +169,17 @@ class CodexCliRunner:
 
     def build_command(self, request: RunnerRequest) -> list[str]:
         """Construct the ``codex exec`` CLI command with read-only or workspace-write sandbox."""
+        cmd = [self._executable, "exec"]
+        if self._ephemeral:
+            cmd.append("--ephemeral")
         sandbox = "read-only" if request.read_only else "workspace-write"
-        return [self._executable, "exec", "--sandbox", sandbox, request.prompt]
+        cmd.extend(["--sandbox", sandbox, "-C", str(request.repo_root)])
+        if self._model:
+            cmd.extend(["-m", self._model])
+        if self._reasoning_effort:
+            cmd.extend(["-c", f'model_reasoning_effort="{self._reasoning_effort}"'])
+        cmd.append(request.prompt)
+        return cmd
 
     def run(self, request: RunnerRequest) -> RunnerResult:
         """Invoke the Codex CLI with a fresh prompt in ``request.repo_root``."""

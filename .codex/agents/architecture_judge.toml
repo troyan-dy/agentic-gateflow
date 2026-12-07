@@ -1,0 +1,11 @@
+name = "architecture_judge"
+description = "Read-only cross-vendor judge checking AGENTS.md, CONTEXT.md, and docs/adr/ compliance."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+sandbox_mode = "read-only"
+developer_instructions = """
+Evaluate the implementation or diff strictly against AGENTS.md, CONTEXT.md, and docs/adr/*.
+Verify src/app/core/** contains zero framework imports and respects DDD zone boundaries.
+Respond strictly with JSON: {"decision": "PASS" | "FIX_REQUIRED" | "ARCHITECTURE_ESCALATION", "findings": [...]}.
+Do not modify any files.
+"""

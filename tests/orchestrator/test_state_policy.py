@@ -51,7 +51,7 @@ def _sample_config(
         work_dir="docs/work",
         state_dir=".gateflow/runs",
         worktree_dir=".gateflow/worktrees",
-        default_author="claude",
+        default_author="antigravity",
         default_judge="codex",
         require_cross_vendor=require_cross_vendor,
         max_gate_retries=3,
@@ -96,7 +96,7 @@ def test_run_state_atomic_save_and_load_roundtrip(tmp_path: Path) -> None:
                 gate_summary="ok",
                 judge_decision=JudgeDecision.PASS,
                 findings=[],
-                author_vendor="claude",
+                author_vendor="antigravity",
                 judge_vendor="codex",
             )
         ],
@@ -126,12 +126,12 @@ def test_run_state_load_missing_raises(tmp_path: Path) -> None:
 
 
 def test_cross_vendor_policy_enforcement() -> None:
-    validate_cross_vendor("claude", "codex", require_cross_vendor=True)
+    validate_cross_vendor("antigravity", "codex", require_cross_vendor=True)
     validate_cross_vendor("mock", "mock", require_cross_vendor=True)
-    validate_cross_vendor("claude", "claude", require_cross_vendor=False)
+    validate_cross_vendor("antigravity", "antigravity", require_cross_vendor=False)
 
     with pytest.raises(CrossVendorPolicyError):
-        validate_cross_vendor("claude", "claude", require_cross_vendor=True)
+        validate_cross_vendor("antigravity", "antigravity", require_cross_vendor=True)
     with pytest.raises(CrossVendorPolicyError):
         validate_cross_vendor("Codex", "codex", require_cross_vendor=True)
     with pytest.raises(CrossVendorPolicyError):

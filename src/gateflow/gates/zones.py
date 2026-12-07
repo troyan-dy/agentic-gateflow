@@ -9,7 +9,13 @@ import tomllib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from gateflow.gates.models import GateflowConfig, Zone, ZoneThresholds
+from gateflow.gates.models import (
+    AntigravityModelConfig,
+    CodexModelConfig,
+    GateflowConfig,
+    Zone,
+    ZoneThresholds,
+)
 
 _ZONE_PRIORITY: tuple[Zone, ...] = ("core", "supporting", "generic")
 _ALL_ZONES: tuple[Zone, ...] = ("core", "supporting", "generic")
@@ -84,6 +90,47 @@ def load_config(repo_root: Path) -> GateflowConfig:
             require_human_pr_review=_as_bool(z_tbl, "require_human_pr_review", z_section),
         )
 
+    models_raw = root.get("models")
+    antigravity_model = AntigravityModelConfig()
+    codex_model = CodexModelConfig()
+    if models_raw is not None:
+        models_tbl = _as_table(models_raw, "models")
+        if "antigravity" in models_tbl:
+            agy_tbl = _as_table(models_tbl.get("antigravity"), "models.antigravity")
+            antigravity_model = AntigravityModelConfig(
+                executable=_as_str(agy_tbl, "executable", "models.antigravity")
+                if "executable" in agy_tbl
+                else "agy",
+                model=_as_str(agy_tbl, "model", "models.antigravity")
+                if "model" in agy_tbl
+                else "gemini-4-neon-high",
+                effort=_as_str(agy_tbl, "effort", "models.antigravity")
+                if "effort" in agy_tbl
+                else "high",
+                mode=_as_str(agy_tbl, "mode", "models.antigravity")
+                if "mode" in agy_tbl
+                else "auto",
+                sandbox=_as_bool(agy_tbl, "sandbox", "models.antigravity")
+                if "sandbox" in agy_tbl
+                else True,
+            )
+        if "codex" in models_tbl:
+            cdx_tbl = _as_table(models_tbl.get("codex"), "models.codex")
+            codex_model = CodexModelConfig(
+                executable=_as_str(cdx_tbl, "executable", "models.codex")
+                if "executable" in cdx_tbl
+                else "codex",
+                model=_as_str(cdx_tbl, "model", "models.codex")
+                if "model" in cdx_tbl
+                else "gpt-6.2-sol",
+                reasoning_effort=_as_str(cdx_tbl, "reasoning_effort", "models.codex")
+                if "reasoning_effort" in cdx_tbl
+                else "high",
+                ephemeral=_as_bool(cdx_tbl, "ephemeral", "models.codex")
+                if "ephemeral" in cdx_tbl
+                else True,
+            )
+
     return GateflowConfig(
         project_name=_as_str(project, "name", "project"),
         default_branch=_as_str(project, "default_branch", "project"),
@@ -105,6 +152,8 @@ def load_config(repo_root: Path) -> GateflowConfig:
         ),
         zones=zones,
         thresholds=thresholds,
+        antigravity_model=antigravity_model,
+        codex_model=codex_model,
     )
 
 

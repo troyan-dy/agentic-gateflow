@@ -41,7 +41,7 @@ def _make_config(
         work_dir="docs/work",
         state_dir=".gateflow/runs",
         worktree_dir=".gateflow/worktrees",
-        default_author="claude",
+        default_author="antigravity",
         default_judge="codex",
         require_cross_vendor=True,
         max_gate_retries=3,

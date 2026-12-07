@@ -1,4 +1,4 @@
-.PHONY: install lint test metrics mutate-core gate-example demo-orchestrator install-hooks
+.PHONY: install lint test metrics mutate-core gate-example judge-example demo-orchestrator install-hooks
 
 install:
 	uv sync
@@ -19,6 +19,9 @@ mutate-core:
 gate-example:
 	uv run pytest tests/app/test_refund_policy.py --junitxml=.gateflow/junit.xml
 	uv run gateflow gate all --slug example-refund-policy --junit .gateflow/junit.xml
+
+judge-example:
+	uv run gateflow judge design --slug example-refund-policy --judge mock
 
 demo-orchestrator:
 	uv run gateflow run demo-feature --track feature --zone core --runner mock --judge mock

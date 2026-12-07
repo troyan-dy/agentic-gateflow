@@ -14,7 +14,8 @@ from gateflow.gates.models import GateflowConfig, Zone
 from gateflow.gates.zones import changed_files, classify_paths, load_config
 from gateflow.orchestrator.engine import Orchestrator, build_runner
 from gateflow.orchestrator.policy import CrossVendorPolicyError
-from gateflow.orchestrator.state import Phase, RunState, RunStatus, Track
+from gateflow.orchestrator.runners import RunnerRequest
+from gateflow.orchestrator.state import JudgeDecision, Phase, RunState, RunStatus, Track
 
 
 def _emit(payload: object, *, as_json: bool, text: str) -> None:
@@ -166,8 +167,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
     config = load_config(repo_root)
     author_name = args.runner or config.default_author
     judge_name = args.judge or config.default_judge
-    author_runner = build_runner(author_name)
-    judge_runner = build_runner(judge_name)
+    author_runner = build_runner(author_name, config)
+    judge_runner = build_runner(judge_name, config)
 
     orch = Orchestrator(
         repo_root=repo_root,
@@ -233,6 +234,82 @@ def _cmd_metrics(args: argparse.Namespace) -> int:
         lines.append(f"  [{mark}] {check.name}: {check.summary}")
     _emit(report.to_dict(), as_json=args.json, text="\n".join(lines))
     return 0 if report.passed else 1
+
+
+def _cmd_judge(args: argparse.Namespace) -> int:
+    repo_root = Path(args.repo_root).resolve()
+    config = load_config(repo_root)
+    judge_name = args.judge or config.default_judge
+    judge_runner = build_runner(judge_name, config, model=args.model, effort=args.effort)
+    author_runner = build_runner(
+        "mock" if judge_runner.vendor == "mock" else config.default_author,
+        config,
+    )
+    orch = Orchestrator(
+        repo_root=repo_root,
+        config=config,
+        author_runner=author_runner,
+        judge_runner=judge_runner,
+    )
+    decision, findings, vendor = orch.run_standalone_judge(args.slug, args.phase)
+    payload = {
+        "slug": args.slug,
+        "phase": args.phase,
+        "judge": vendor,
+        "decision": decision.value,
+        "findings": findings,
+    }
+    lines = [f"Judge '{args.phase}' ({vendor}): {decision.value}"]
+    for item in findings:
+        lines.append(f"  - {item}")
+    _emit(payload, as_json=args.json, text="\n".join(lines))
+    return 0 if decision == JudgeDecision.PASS else 1
+
+
+_ASK_CODEX_ROLE_FILES: dict[str, str] = {
+    "architecture": "architecture_judge.md",
+    "design": "design_judge.md",
+    "qa": "qa_judge.md",
+}
+
+
+def _cmd_ask_codex(args: argparse.Namespace) -> int:
+    repo_root = Path(args.repo_root).resolve()
+    config = load_config(repo_root)
+    runner = build_runner("codex", config, model=args.model, effort=args.effort)
+
+    sections: list[str] = []
+    for doc_name in ("AGENTS.md", "CONTEXT.md"):
+        doc_path = repo_root / doc_name
+        if doc_path.is_file():
+            sections.append(f"## {doc_name}\n{doc_path.read_text(encoding='utf-8').strip()}")
+    role_file = _ASK_CODEX_ROLE_FILES.get(args.role)
+    if role_file:
+        rubric_path = repo_root / "prompts" / "judges" / role_file
+        if rubric_path.is_file():
+            sections.append(
+                f"## Role Rubric ({args.role})\n{rubric_path.read_text(encoding='utf-8').strip()}"
+            )
+    sections.append(f"## User Request\n{args.prompt}")
+
+    req = RunnerRequest(
+        phase=Phase.CODE,
+        prompt="\n\n".join(sections),
+        work_dir=repo_root,
+        repo_root=repo_root,
+        read_only=not args.write,
+        role="author" if args.write else "judge",
+    )
+    res = runner.run(req)
+    payload = {
+        "vendor": res.vendor,
+        "success": res.success,
+        "exit_code": res.exit_code,
+        "output": res.output,
+        "command": list(res.command),
+    }
+    _emit(payload, as_json=args.json, text=res.output or f"(exit {res.exit_code})")
+    return 0 if res.success else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -328,13 +405,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_run.add_argument(
         "--runner",
-        choices=["mock", "claude", "codex"],
+        choices=["mock", "antigravity", "agy", "codex"],
         default=None,
         help="Author agent runner.",
     )
     p_run.add_argument(
         "--judge",
-        choices=["mock", "claude", "codex"],
+        choices=["mock", "antigravity", "agy", "codex"],
         default=None,
         help="Judge agent runner.",
     )
@@ -366,6 +443,48 @@ def build_parser() -> argparse.ArgumentParser:
     p_metrics.add_argument("--coverage-json", default=None, help="Coverage JSON path.")
     p_metrics.set_defaults(func=_cmd_metrics)
 
+    p_judge = subparsers.add_parser(
+        "judge",
+        parents=[common],
+        help="Run read-only cross-vendor judge for a phase.",
+    )
+    p_judge.add_argument(
+        "phase",
+        choices=["design", "qa_plan", "code", "qa_check"],
+        help="Phase rubric to evaluate.",
+    )
+    p_judge.add_argument("--slug", required=True, help="Run slug / docs/work/<slug> directory.")
+    p_judge.add_argument(
+        "--judge",
+        choices=["codex", "antigravity", "agy", "mock"],
+        default=None,
+        help="Judge runner (defaults to gateflow.toml default_judge).",
+    )
+    p_judge.add_argument("--model", default=None, help="Override judge model.")
+    p_judge.add_argument("--effort", default=None, help="Override judge reasoning effort.")
+    p_judge.set_defaults(func=_cmd_judge)
+
+    p_codex = subparsers.add_parser(
+        "ask-codex",
+        parents=[common],
+        help="Consult Codex as a secondary model with repository governance context.",
+    )
+    p_codex.add_argument("prompt", help="Question, plan, or diff review prompt for Codex.")
+    p_codex.add_argument(
+        "--role",
+        choices=["architecture", "design", "qa", "general"],
+        default="architecture",
+        help="Judge rubric context to attach.",
+    )
+    p_codex.add_argument("--model", default=None, help="Override Codex model.")
+    p_codex.add_argument("--effort", default=None, help="Override Codex reasoning effort.")
+    p_codex.add_argument(
+        "--write",
+        action="store_true",
+        help="Use workspace-write sandbox instead of read-only.",
+    )
+    p_codex.set_defaults(func=_cmd_ask_codex)
+
     return parser
 
 
@@ -376,7 +495,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         handler = args.func
         return int(handler(args))
-    except (FileNotFoundError, FileExistsError, ValueError, CrossVendorPolicyError) as exc:
+    except (
+        FileNotFoundError,
+        FileExistsError,
+        ValueError,
+        RuntimeError,
+        CrossVendorPolicyError,
+    ) as exc:
         if getattr(args, "json", False):
             sys.stdout.write(json.dumps({"error": str(exc)}, indent=2) + "\n")
         else:

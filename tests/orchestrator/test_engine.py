@@ -23,7 +23,7 @@ state_dir = ".gateflow/runs"
 worktree_dir = ".gateflow/worktrees"
 
 [orchestrator]
-default_author = "claude"
+default_author = "antigravity"
 default_judge = "codex"
 require_cross_vendor = true
 max_gate_retries = 2
@@ -228,11 +228,11 @@ def test_deterministic_gate_exhaustion_fails_run(tmp_path: Path) -> None:
 
 def test_cross_vendor_policy_enforced_by_orchestrator(tmp_path: Path) -> None:
     repo = _setup_repo(tmp_path)
-    same_claude_author = MockRunner(vendor="claude")
-    same_claude_judge = MockRunner(vendor="claude")
+    same_agy_author = MockRunner(vendor="antigravity")
+    same_agy_judge = MockRunner(vendor="antigravity")
 
     with pytest.raises(CrossVendorPolicyError):
-        Orchestrator(repo, author_runner=same_claude_author, judge_runner=same_claude_judge)
+        Orchestrator(repo, author_runner=same_agy_author, judge_runner=same_agy_judge)
 
 
 def test_judge_fix_required_loop_succeeds_and_exhausts(tmp_path: Path) -> None:

@@ -12,8 +12,9 @@
 
 ## Решение
 
-1. Включена политика `require_cross_vendor = true` (`gateflow.toml`): `default_author` (`claude`)
-   и `default_judge` (`codex`) должны принадлежать разным вендорам (за исключением `mock` в тестах).
+1. Включена политика `require_cross_vendor = true` (`gateflow.toml`): `default_author` (`antigravity`,
+   CLI `agy`, модель Google `gemini-4-neon-high`) и `default_judge` (`codex`, CLI `codex exec`,
+   модель OpenAI `gpt-6.2-sol`) должны принадлежать разным вендорам (за исключением `mock` в тестах).
    Нарушение выбрасывает `CrossVendorPolicyError`.
 2. Судья запускается строго в режиме `read_only` в изолированном контексте на фазах
    `design`, `qa_plan`, `code`, `qa_check`.

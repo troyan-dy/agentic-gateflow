@@ -18,7 +18,7 @@ from gateflow.orchestrator.policy import (
 )
 from gateflow.orchestrator.runners import (
     AgentRunner,
-    ClaudeCliRunner,
+    AntigravityCliRunner,
     CodexCliRunner,
     MockRunner,
     RunnerRequest,
@@ -70,16 +70,41 @@ _JUDGE_PROMPT_BY_PHASE: dict[Phase, str] = {
 }
 
 
-def build_runner(vendor: str) -> AgentRunner:
+def build_runner(
+    vendor: str,
+    config: GateflowConfig | None = None,
+    *,
+    model: str | None = None,
+    effort: str | None = None,
+) -> AgentRunner:
     """Instantiate a concrete ``AgentRunner`` from a vendor name."""
     normalized = vendor.strip().lower()
-    if normalized == "claude":
-        return ClaudeCliRunner()
+    if normalized in ("antigravity", "agy"):
+        if config is not None:
+            agy_cfg = config.antigravity_model
+            return AntigravityCliRunner(
+                executable=agy_cfg.executable,
+                model=model or agy_cfg.model,
+                effort=effort or agy_cfg.effort,
+                mode=agy_cfg.mode,
+                sandbox=agy_cfg.sandbox,
+            )
+        return AntigravityCliRunner(model=model, effort=effort)
     if normalized == "codex":
-        return CodexCliRunner()
+        if config is not None:
+            cdx_cfg = config.codex_model
+            return CodexCliRunner(
+                executable=cdx_cfg.executable,
+                model=model or cdx_cfg.model,
+                reasoning_effort=effort or cdx_cfg.reasoning_effort,
+                ephemeral=cdx_cfg.ephemeral,
+            )
+        return CodexCliRunner(model=model, reasoning_effort=effort)
     if normalized == "mock":
         return MockRunner()
-    raise ValueError(f"Unsupported runner vendor: {vendor!r} (expected claude, codex, or mock)")
+    raise ValueError(
+        f"Unsupported runner vendor: {vendor!r} (expected antigravity, agy, codex, or mock)"
+    )
 
 
 def _default_artifact_gate(
@@ -161,10 +186,14 @@ class Orchestrator:
         self.repo_root = repo_root.resolve()
         self.config = config if config is not None else load_config(self.repo_root)
         self.author_runner: AgentRunner = (
-            author_runner if author_runner is not None else build_runner(self.config.default_author)
+            author_runner
+            if author_runner is not None
+            else build_runner(self.config.default_author, self.config)
         )
         self.judge_runner: AgentRunner = (
-            judge_runner if judge_runner is not None else build_runner(self.config.default_judge)
+            judge_runner
+            if judge_runner is not None
+            else build_runner(self.config.default_judge, self.config)
         )
         validate_cross_vendor(
             self.author_runner.vendor,
@@ -699,6 +728,58 @@ class Orchestrator:
         state.status = RunStatus.COMPLETED if next_p == Phase.DONE else RunStatus.IN_PROGRESS
         state.save(self.state_dir)
         return state
+
+    def run_standalone_judge(
+        self,
+        slug: str,
+        phase: Phase | str,
+    ) -> tuple[JudgeDecision, list[str], str]:
+        """Run the configured judge in read-only mode for ``slug`` and ``phase``."""
+        cleaned = validate_slug(slug)
+        phase_enum = phase if isinstance(phase, Phase) else Phase(phase.strip().lower())
+        if phase_enum not in _JUDGE_PROMPT_BY_PHASE:
+            supported = ", ".join(p.value for p in _JUDGE_PROMPT_BY_PHASE)
+            raise ValueError(
+                f"Phase {phase_enum.value!r} does not have a judge rubric (supported: {supported})."
+            )
+
+        state_file = self.state_dir / f"{cleaned}.json"
+        if state_file.is_file():
+            state = RunState.load(self.state_dir, cleaned)
+        else:
+            state = RunState(
+                slug=cleaned,
+                track=Track.FEATURE,
+                zone="core",
+                current_phase=phase_enum,
+                status=RunStatus.IN_PROGRESS,
+                author_vendor=self.author_runner.vendor,
+                judge_vendor=self.judge_runner.vendor,
+            )
+
+        active_root = self.effective_repo_root(state)
+        work_dir = self.work_dir_for(cleaned, state)
+        judge_prompt = self._build_judge_prompt(
+            state, phase_enum, work_dir, "standalone judge check"
+        )
+        judge_req = RunnerRequest(
+            phase=phase_enum,
+            prompt=judge_prompt,
+            work_dir=work_dir,
+            repo_root=active_root,
+            read_only=True,
+            role="judge",
+            slug=cleaned,
+            zone=state.zone,
+            attempt=1,
+        )
+        judge_res = self.judge_runner.run(judge_req)
+        if not judge_res.success:
+            raise RuntimeError(
+                f"Judge runner failed in phase {phase_enum.value}: {judge_res.output}"
+            )
+        decision, findings = parse_judge_verdict(judge_res.output)
+        return decision, findings, self.judge_runner.vendor
 
     def run_until_pause(self, slug: str, *, max_steps: int = 50) -> RunState:
         """Step through phases until the run pauses for human input, completes, or halts."""

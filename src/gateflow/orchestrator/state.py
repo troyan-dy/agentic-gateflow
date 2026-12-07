@@ -159,7 +159,7 @@ class RunState:
     zone: ZoneName
     current_phase: Phase
     status: RunStatus
-    author_vendor: str = "claude"
+    author_vendor: str = "antigravity"
     judge_vendor: str = "codex"
     worktree_path: str | None = None
     branch: str | None = None
@@ -231,7 +231,7 @@ class RunState:
             zone=zone,
             current_phase=Phase(str(data["current_phase"])),
             status=RunStatus(str(data["status"])),
-            author_vendor=str(data.get("author_vendor", "claude")),
+            author_vendor=str(data.get("author_vendor", "antigravity")),
             judge_vendor=str(data.get("judge_vendor", "codex")),
             worktree_path=str(worktree_raw) if worktree_raw is not None else None,
             branch=str(branch_raw) if branch_raw is not None else None,

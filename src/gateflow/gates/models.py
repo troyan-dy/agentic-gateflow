@@ -20,6 +20,27 @@ class ZoneThresholds:
 
 
 @dataclass(frozen=True)
+class AntigravityModelConfig:
+    """Default configuration for the primary Antigravity CLI runner."""
+
+    executable: str = "agy"
+    model: str = "gemini-4-neon-high"
+    effort: str = "high"
+    mode: str = "auto"
+    sandbox: bool = True
+
+
+@dataclass(frozen=True)
+class CodexModelConfig:
+    """Default configuration for the secondary Codex CLI runner/judge."""
+
+    executable: str = "codex"
+    model: str = "gpt-6.2-sol"
+    reasoning_effort: str = "high"
+    ephemeral: bool = True
+
+
+@dataclass(frozen=True)
 class GateflowConfig:
     """Parsed configuration from gateflow.toml."""
 
@@ -39,6 +60,8 @@ class GateflowConfig:
     forbidden_core_imports: tuple[str, ...]
     zones: dict[Zone, tuple[str, ...]]
     thresholds: dict[Zone, ZoneThresholds]
+    antigravity_model: AntigravityModelConfig = field(default_factory=AntigravityModelConfig)
+    codex_model: CodexModelConfig = field(default_factory=CodexModelConfig)
 
 
 @dataclass(frozen=True)

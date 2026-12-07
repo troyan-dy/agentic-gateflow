@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from gateflow.orchestrator.runners import (
-    ClaudeCliRunner,
+    AntigravityCliRunner,
     CodexCliRunner,
     MockRunner,
     RunnerRequest,
@@ -29,7 +29,7 @@ from gateflow.orchestrator.worktree import (
 )
 
 
-def test_claude_and_codex_command_formatting(tmp_path: Path) -> None:
+def test_antigravity_and_codex_command_formatting(tmp_path: Path) -> None:
     req_rw = RunnerRequest(
         phase=Phase.CODE,
         prompt="implement feature",
@@ -47,39 +47,64 @@ def test_claude_and_codex_command_formatting(tmp_path: Path) -> None:
         role="judge",
     )
 
-    claude = ClaudeCliRunner()
-    assert claude.vendor == "claude"
-    assert claude.build_command(req_rw) == [
-        "claude",
+    agy = AntigravityCliRunner(model="gemini-4-neon-high", effort="high")
+    assert agy.vendor == "antigravity"
+    assert agy.build_command(req_rw) == [
+        "agy",
         "-p",
         "implement feature",
         "--output-format",
         "text",
+        "--model",
+        "gemini-4-neon-high",
+        "--effort",
+        "high",
+        "--mode",
+        "auto",
+        "--sandbox",
     ]
-    assert claude.build_command(req_ro) == [
-        "claude",
+    assert agy.build_command(req_ro) == [
+        "agy",
         "-p",
         "review feature",
         "--output-format",
         "text",
-        "--allowedTools",
-        "Read,Glob,Grep",
+        "--model",
+        "gemini-4-neon-high",
+        "--effort",
+        "high",
+        "--mode",
+        "plan",
     ]
 
-    codex = CodexCliRunner()
+    codex = CodexCliRunner(model="gpt-6.2-sol", reasoning_effort="high")
     assert codex.vendor == "codex"
     assert codex.build_command(req_rw) == [
         "codex",
         "exec",
+        "--ephemeral",
         "--sandbox",
         "workspace-write",
+        "-C",
+        str(tmp_path),
+        "-m",
+        "gpt-6.2-sol",
+        "-c",
+        'model_reasoning_effort="high"',
         "implement feature",
     ]
     assert codex.build_command(req_ro) == [
         "codex",
         "exec",
+        "--ephemeral",
         "--sandbox",
         "read-only",
+        "-C",
+        str(tmp_path),
+        "-m",
+        "gpt-6.2-sol",
+        "-c",
+        'model_reasoning_effort="high"',
         "review feature",
     ]
 
@@ -91,7 +116,7 @@ def test_cli_runner_handles_missing_executable(
         raise FileNotFoundError("no such binary")
 
     monkeypatch.setattr(subprocess, "run", _raise_fnf)
-    runner = ClaudeCliRunner(executable="missing-claude")
+    runner = AntigravityCliRunner(executable="missing-agy")
     res = runner.run(
         RunnerRequest(
             phase=Phase.ENRICH,

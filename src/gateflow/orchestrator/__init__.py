@@ -13,7 +13,7 @@ from gateflow.orchestrator.policy import (
 )
 from gateflow.orchestrator.runners import (
     AgentRunner,
-    ClaudeCliRunner,
+    AntigravityCliRunner,
     CodexCliRunner,
     MockRunner,
     RunnerRequest,
@@ -41,8 +41,8 @@ __all__ = [
     "BUGFIX_PHASES",
     "FEATURE_PHASES",
     "AgentRunner",
+    "AntigravityCliRunner",
     "ApprovalRecord",
-    "ClaudeCliRunner",
     "CodexCliRunner",
     "CrossVendorPolicyError",
     "JudgeDecision",

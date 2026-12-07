@@ -21,7 +21,7 @@ state_dir = ".gateflow/runs"
 worktree_dir = ".gateflow/worktrees"
 
 [orchestrator]
-default_author = "claude"
+default_author = "antigravity"
 default_judge = "codex"
 require_cross_vendor = true
 max_gate_retries = 2
@@ -149,9 +149,9 @@ def test_cli_init_status_run_approve_and_errors(
             "run",
             "feat-2",
             "--runner",
-            "claude",
+            "antigravity",
             "--judge",
-            "claude",
+            "agy",
             "--repo-root",
             str(repo),
             "--json",
@@ -261,3 +261,58 @@ def test_cli_zone_gate_and_metrics(
     assert rc == 0
     _ = capsys.readouterr()
     assert captured_calls[-1]["run_mutation"] is True
+
+    # judge with mock runner
+    rc = cli.main(
+        [
+            "judge",
+            "design",
+            "--slug",
+            "s1",
+            "--judge",
+            "mock",
+            "--repo-root",
+            str(repo),
+            "--json",
+        ]
+    )
+    assert rc == 0
+    judge_data = json.loads(capsys.readouterr().out)
+    assert judge_data["decision"] == "PASS"
+    assert judge_data["judge"] == "mock"
+
+    # ask-codex with stubbed runner
+    from gateflow.orchestrator.runners import RunnerRequest, RunnerResult
+
+    captured_reqs: list[RunnerRequest] = []
+
+    class _StubCodex:
+        vendor = "codex"
+
+        def run(self, request: RunnerRequest) -> RunnerResult:
+            captured_reqs.append(request)
+            return RunnerResult(
+                vendor="codex",
+                output='{"decision": "PASS", "findings": []}',
+                command=("codex", "exec"),
+            )
+
+    monkeypatch.setattr(cli, "build_runner", lambda *_a, **_kw: _StubCodex())
+    (repo / "AGENTS.md").write_text("# Rules\n", encoding="utf-8")
+    (repo / "CONTEXT.md").write_text("# Glossary\n", encoding="utf-8")
+    rc = cli.main(
+        [
+            "ask-codex",
+            "Check architecture",
+            "--role",
+            "architecture",
+            "--repo-root",
+            str(repo),
+            "--json",
+        ]
+    )
+    assert rc == 0
+    codex_data = json.loads(capsys.readouterr().out)
+    assert codex_data["vendor"] == "codex"
+    assert captured_reqs[-1].read_only is True
+    assert "Check architecture" in captured_reqs[-1].prompt

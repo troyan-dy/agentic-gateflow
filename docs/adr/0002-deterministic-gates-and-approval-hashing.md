@@ -20,9 +20,10 @@ LLM-агенты недетерминированы: даже при подро�
 4. Перед фазами `qa_plan`, `plan` и `code` оркестратор повторно проверяет SHA-256 файла
    `03-design.md` (`verify_design_approval_intact`). При несовпадении хэша выполнение
    переводится в статус `ESCALATED`.
-5. Pre-tool hook (`.claude/settings.json` -> `scripts/claude_hook.py`) блокирует редактирование
-   `src/app/core/`, если активный `feature`-прогон не имеет утвержденного дизайна, и запрещает
-   флаг `--no-verify`.
+5. Pre-tool и Stop хуки Antigravity (`.agents/hooks.json` -> `scripts/agy_hook.py`, всегда
+   возвращают exit `0` и JSON `decision: "deny"` / `"continue"` на `stdout`) блокируют
+   редактирование `src/app/core/`, если активный `feature`-прогон не имеет утвержденного дизайна,
+   запрещают флаг `--no-verify` и проверяют метрики на `Stop`.
 
 ## Последствия
 

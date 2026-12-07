@@ -26,7 +26,7 @@ def _sample_config() -> GateflowConfig:
         work_dir="docs/work",
         state_dir=".gateflow/runs",
         worktree_dir=".gateflow/worktrees",
-        default_author="claude",
+        default_author="antigravity",
         default_judge="codex",
         require_cross_vendor=True,
         max_gate_retries=3,
@@ -60,6 +60,10 @@ def test_load_config_reads_repo_gateflow_toml() -> None:
     repo_root = Path(__file__).resolve().parents[2]
     cfg = load_config(repo_root)
     assert cfg.project_name == "agentic-gateflow"
+    assert cfg.default_author == "antigravity"
+    assert cfg.default_judge == "codex"
+    assert cfg.antigravity_model.executable == "agy"
+    assert cfg.codex_model.model == "gpt-6.2-sol"
     assert cfg.default_branch == "main"
     assert cfg.require_cross_vendor is True
     assert "fastapi" in cfg.forbidden_core_imports

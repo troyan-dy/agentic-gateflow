@@ -13,7 +13,9 @@ from gateflow.gates.metrics import (
     run_code_gate,
 )
 from gateflow.gates.models import (
+    AntigravityModelConfig,
     CheckResult,
+    CodexModelConfig,
     GateflowConfig,
     GateReport,
     Zone,
@@ -22,7 +24,9 @@ from gateflow.gates.models import (
 from gateflow.gates.zones import changed_files, classify_paths, load_config
 
 __all__ = [
+    "AntigravityModelConfig",
     "CheckResult",
+    "CodexModelConfig",
     "GateReport",
     "GateflowConfig",
     "Zone",

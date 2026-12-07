@@ -6,7 +6,7 @@ state_dir = ".gateflow/runs"
 worktree_dir = ".gateflow/worktrees"
 
 [orchestrator]
-default_author = "claude"
+default_author = "antigravity"
 default_judge = "codex"
 require_cross_vendor = true
 max_gate_retries = 3
@@ -21,7 +21,20 @@ forbidden_core_imports = ["fastapi", "starlette", "pydantic", "uvicorn", "httpx"
 [zones]
 core = ["src/app/core/**", "docs/adr/**"]
 supporting = ["src/app/supporting/**", "src/gateflow/**"]
-generic = ["src/app/generic/**", "docs/guide/**", "docs/work/**", "prompts/**", "scripts/**", "README.md"]
+generic = ["src/app/generic/**", "docs/guide/**", "docs/work/**", "prompts/**", "scripts/**", ".agents/**", ".codex/**", "GEMINI.md", "README.md"]
+
+[models.antigravity]
+executable = "agy"
+model = "gemini-4-neon-high"
+effort = "high"
+mode = "auto"
+sandbox = true
+
+[models.codex]
+executable = "codex"
+model = "gpt-6.2-sol"
+reasoning_effort = "high"
+ephemeral = true
 
 [thresholds.core]
 min_coverage = 95.0
