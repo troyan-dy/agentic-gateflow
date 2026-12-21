@@ -1,5 +1,10 @@
 # agentic-gateflow
 
+[![CI](https://github.com/troyan-dy/agentic-gateflow/actions/workflows/ci.yml/badge.svg)](https://github.com/troyan-dy/agentic-gateflow/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-reference-009688.svg)](https://fastapi.tiangolo.com/)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+
 **Antigravity-first** эталонный репозиторий FastAPI-бэкенда с фазовым оркестратором агентного SDLC (`gateflow`),
 подключением **OpenAI Codex** как дополнительной кросс-вендорной модели и трехуровневыми воротами качества.
 Проект показывает, как перевести разработку с AI-агентами из хаотичного «вайбкодинга» в воспроизводимый
@@ -79,11 +84,13 @@ flowchart TD
 
 ## Быстрый старт
 
+**Требования:** Python 3.12+ и [`uv`](https://docs.astral.sh/uv/) (опционально `make` — все цели также доступны напрямую через `uv run`).
+
 ### 1. Установка зависимостей и git-хуков
 
 ```bash
-make install
-make install-hooks
+make install        # или: uv sync
+make install-hooks  # или: git config core.hooksPath .githooks
 ```
 
 ### 2. Проверка линтеров, типизации и тестов
